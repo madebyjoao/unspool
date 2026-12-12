@@ -8,6 +8,11 @@
 - **Source:** private repo `madebyjoao/unspool`. Bump `VERSION` in `src/main.js` each release.
 - **Updates on the phone:** the app compares its `app.js?v=<hash>` with a no-store fetch of `index.html?check=` on launch, on return and every 5 min; reloads at once on the home screen, mid-level shows "Update ready" and reloads when you go home. `dist/sw.js` precaches everything (cache `unspool-<hash>`): offline play works on Pages.
 
+## v0.4.0 (12 Dec 2026) — crochet fabric instead of cubes (user: "this cube formation looks so cheap")
+- `src/fabric.js`: the shape is one smooth skin over the living stitches (surface nets on the padded voxel grid + 2 relax passes at 0.42, so edges and corners round off like an amigurumi toy). Each quad of the skin is one stitch (one voxel face) and keeps its colour; it is filled with a 6x6 patch raised into a knit V (`lobeH`, height 0.13) following the interpolated surface normals, shading normals from the patch slope (borders keep the smooth normal so patches join). One mesh per colour (symbol map + fibre normal map + sheen), buffers grow by doubling; rebuilt in the frame whenever `aliveN` changes.
+- Pulled stitches come off as small yarn loops (torus, yarn material) that slip towards the strand; instanced knit cubes are gone.
+- A waiting spool's strand stays tied into the fabric: it slides to the nearest living stitch of its colour.
+
 ## v0.3.0 (12 Dec 2026) — real unravelling (user: cords should follow from where they leave; stitches should come undone like fabric, not cubes removed)
 - The shape scene now renders full screen (`cam.setViewOffset(S.w, S.h, -S.x, -S.y, W, H)` keeps the shape in its rect), so the yarn is a true 3D tube in that scene (`makeYarn`/`setYarn`: Catmull-Rom through 8 points, 72 rings, ply texture, sheen). It starts at the exact stitch being pulled, hooks out in a small loop, crinkles, then hangs down to the spool (end point = spool's screen point unprojected at the shape's depth; the overlay spool covers it). It is hidden by the shape when the stitch is on the far side.
 - The start of each strand slides from stitch to stitch over one tick (`heads[slot]`, eased; `V.speed` follows x2), so a row looks like it is being unzipped.

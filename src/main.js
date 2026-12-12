@@ -5,7 +5,7 @@ import { newGame, step, tap, canTap, front, sendBack, addSlot, reach, PH, TPS } 
 import { symSvg } from './knit.js';
 import { sfx, unlock, setSound } from './audio.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const $ = (id) => document.getElementById(id);
 const SAVE = 'unspool.meta.v1';
 const COST = { slot: 120, back: 80 };
