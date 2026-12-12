@@ -5,7 +5,7 @@ import { newGame, step, tap, canTap, front, sendBack, addSlot, reach, PH, TPS } 
 import { symSvg } from './knit.js';
 import { sfx, unlock, setSound } from './audio.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 const $ = (id) => document.getElementById(id);
 const SAVE = 'unspool.meta.v1';
 const COST = { slot: 120, back: 80 };
@@ -192,7 +192,7 @@ function tryTap(i) {
   $('frames').classList.remove('shake'); void $('frames').offsetWidth; $('frames').classList.add('shake');
 }
 $('b-pause').onclick = () => { unlock(); sfx.click(); openPause(); };
-$('b-speed').onclick = () => { unlock(); speed = speed === 1 ? 2 : 1; $('b-speed').classList.toggle('on', speed === 2); sfx.click(); };
+$('b-speed').onclick = () => { unlock(); speed = speed === 1 ? 2 : 1; V.speed = speed; $('b-speed').classList.toggle('on', speed === 2); sfx.click(); };
 $('b-slot').onclick = () => { unlock(); useSlot(); };
 $('b-back').onclick = () => { unlock(); sfx.click(); startBack(); };
 $('b-play').onclick = () => { unlock(); sfx.click(); startLevel(meta.level); };

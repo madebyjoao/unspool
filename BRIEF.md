@@ -8,6 +8,12 @@
 - **Source:** private repo `madebyjoao/unspool`. Bump `VERSION` in `src/main.js` each release.
 - **Updates on the phone:** the app compares its `app.js?v=<hash>` with a no-store fetch of `index.html?check=` on launch, on return and every 5 min; reloads at once on the home screen, mid-level shows "Update ready" and reloads when you go home. `dist/sw.js` precaches everything (cache `unspool-<hash>`): offline play works on Pages.
 
+## v0.3.0 (12 Dec 2026) — real unravelling (user: cords should follow from where they leave; stitches should come undone like fabric, not cubes removed)
+- The shape scene now renders full screen (`cam.setViewOffset(S.w, S.h, -S.x, -S.y, W, H)` keeps the shape in its rect), so the yarn is a true 3D tube in that scene (`makeYarn`/`setYarn`: Catmull-Rom through 8 points, 72 rings, ply texture, sheen). It starts at the exact stitch being pulled, hooks out in a small loop, crinkles, then hangs down to the spool (end point = spool's screen point unprojected at the shape's depth; the overlay spool covers it). It is hidden by the shape when the stitch is on the far side.
+- The start of each strand slides from stitch to stitch over one tick (`heads[slot]`, eased; `V.speed` follows x2), so a row looks like it is being unzipped.
+- A pulled stitch lifts out along its outward direction (sideways from the axis and down), flattens and is gone in 0.14 s; its neighbours are tugged towards it. Overlay fluff puffs removed.
+- `tests/closeup.mjs` (LEVEL=n): close-up frames of strands leaving the shape.
+
 ## v0.2.0 (12 Dec 2026) — graphics overhaul (user: "looks like a game from 1990")
 - Stitches: soft pillow geometry per cell (`knitGeometry(6, 0.1)`, 432 tris) + strong V-lobe normal map with twisted fibres (`fibreNormal`) + groove-darkening colour map with the colour symbol (`symbolMaps`); MeshPhysicalMaterial with sheen (yarn look), RoomEnvironment light, warm key + lilac rim; inner stitches stay hidden until uncovered, then swell in; contact shadow + gentle bob.
 - Spools: lathe flanges with clearcoat, wound yarn with thread-groove normal map, wobble when flying, spin while pulling.

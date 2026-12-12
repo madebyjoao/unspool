@@ -7,6 +7,7 @@ import { PH } from './sim.js';
 
 const lum = (hex) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b; };
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const _lift = new THREE.Vector3(), _sq = new THREE.Vector3();
 
 export function createView(canvas, labelsEl) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
@@ -65,36 +66,48 @@ export function createView(canvas, labelsEl) {
   }
   const hiddenHex = '#9aa0bf';
 
-  // ---------------------------------------------------------------- yarn strand: a ribbon shaded round, with a twisted ply
-  const yarnMat = new THREE.ShaderMaterial({ side: THREE.DoubleSide,
-    uniforms: { uColor: { value: new THREE.Color() }, uT: { value: 0 } },
-    vertexShader: 'attribute vec2 aUV; varying vec2 vUV; void main(){ vUV = aUV; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 uColor; uniform float uT; varying vec2 vUV; void main(){ float a = vUV.y; float r = sqrt(max(0.0,1.0-a*a)); float ply = 0.5+0.5*sin(vUV.x*0.9 - uT*14.0 + a*2.4); vec3 c = uColor*(0.42+0.62*r)*(0.82+0.24*ply); c += vec3(0.22)*pow(max(0.0,1.0-abs(a+0.38)*2.6),3.0); gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}',
-  });
-  const SEG = 30;
+  // ---------------------------------------------------------------- yarn strand: a real 3D tube in the shape scene, so it leaves the
+  // exact stitch, hides behind the shape when the stitch is on the far side, and hangs down to its spool
+  const plyTex = (() => { const N = 64, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), d = x.createImageData(N, N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const s2 = Math.sin(((i + j * 1.0) / N) * Math.PI * 2 * 3), v = Math.round(255 * (0.72 + 0.28 * (0.5 + 0.5 * s2))), k = (j * N + i) * 4; d.data[k] = d.data[k + 1] = d.data[k + 2] = v; d.data[k + 3] = 255; }
+    x.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; })();
+  const yarnMats = new Map();
+  const yarnMat = (hex) => { if (!yarnMats.has(hex)) yarnMats.set(hex, new THREE.MeshPhysicalMaterial({ color: hex, map: plyTex, roughness: 0.8, sheen: 0.8, sheenRoughness: 0.4, sheenColor: new THREE.Color(hex).lerp(new THREE.Color(0xffffff), 0.4) })); return yarnMats.get(hex); };
+  const TN = 72, TR = 7;
   function makeYarn() {
-    const geo = new THREE.BufferGeometry(), pos = new Float32Array((SEG + 1) * 2 * 3), uv = new Float32Array((SEG + 1) * 2 * 2), idx = [];
-    for (let i = 0; i <= SEG; i++) { uv[i * 4 + 1] = -1; uv[i * 4 + 3] = 1; if (i < SEG) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('aUV', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
-    const m = new THREE.Mesh(geo, yarnMat.clone()); m.frustumCulled = false; m.visible = false; m.position.z = -200; ov.add(m); return m;
+    const geo = new THREE.BufferGeometry(), nv = TN * (TR + 1), idx = [];
+    for (let i = 0; i < TN - 1; i++) for (let j = 0; j < TR; j++) { const a = i * (TR + 1) + j, b = a + TR + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nv * 3), 3)); geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(nv * 2), 2)); geo.setIndex(idx);
+    const m = new THREE.Mesh(geo, yarnMat('#ffffff')); m.frustumCulled = false; m.visible = false; scene.add(m);
+    m.userData = { curve: new THREE.CatmullRomCurve3(Array.from({ length: 8 }, () => new THREE.Vector3()), false, 'centripetal'), P: Array.from({ length: TN }, () => new THREE.Vector3()) };
+    return m;
+  }
+  const _t = new THREE.Vector3(), _n = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3();
+  function setYarn(m, pts, r, hex, wiggle) {
+    m.material = yarnMat(hex); const u = m.userData, cps = u.curve.points; for (let i = 0; i < pts.length; i++) cps[i].copy(pts[i]);
+    for (let i = 0; i < TN; i++) u.curve.getPoint(i / (TN - 1), u.P[i]);
+    const pos = m.geometry.attributes.position.array, nor = m.geometry.attributes.normal.array, uv = m.geometry.attributes.uv.array;
+    let len = 0; _n.set(0, 0, 0);
+    for (let i = 0; i < TN; i++) {
+      const P = u.P[i], Pn = u.P[Math.min(TN - 1, i + 1)], Pp = u.P[Math.max(0, i - 1)];
+      _t.subVectors(Pn, Pp).normalize();
+      if (i === 0) { _n.set(0, 1, 0); if (Math.abs(_t.y) > 0.9) _n.set(1, 0, 0); }
+      _n.addScaledVector(_t, -_n.dot(_t)).normalize(); _b.crossVectors(_t, _n);
+      if (i > 0) len += P.distanceTo(Pp);
+      // freshly freed yarn is crinkled (it was knitted a moment ago)
+      const t = i / (TN - 1), cr = t > 0.12 && t < 0.4 ? wiggle * Math.sin(t * 80) * (1 - (t - 0.12) / 0.28) : 0;
+      for (let j = 0; j <= TR; j++) {
+        const a = j / TR * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), k = (i * (TR + 1) + j);
+        _q.copy(_n).multiplyScalar(ca).addScaledVector(_b, sa);
+        pos[k * 3] = P.x + _q.x * r + _n.x * cr; pos[k * 3 + 1] = P.y + _q.y * r + _n.y * cr; pos[k * 3 + 2] = P.z + _q.z * r + _n.z * cr;
+        nor[k * 3] = _q.x; nor[k * 3 + 1] = _q.y; nor[k * 3 + 2] = _q.z;
+        uv[k * 2] = len / (r * 9); uv[k * 2 + 1] = j / TR;
+      }
+    }
+    m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.normal.needsUpdate = true; m.geometry.attributes.uv.needsUpdate = true; m.visible = true;
   }
   const bez = (t, a, m, b) => { const u = 1 - t; return u * u * a + 2 * u * t * m + t * t * b; };
   function yarnCurve(ax, ay, bx, by) { return { ax, ay, bx, by, mx: (ax + bx) / 2, my: (ay + by) / 2 + Math.min(80, Math.abs(bx - ax) * 0.28 + 24) }; }
-  function setYarn(m, cv, width, hex) {
-    m.material.uniforms.uColor.value.set(hex); m.material.uniforms.uT.value = V.t;
-    const pos = m.geometry.attributes.position.array, uv = m.geometry.attributes.aUV.array;
-    let len = 0, px = cv.ax, py = cv.ay;
-    for (let i = 0; i <= SEG; i++) {
-      const t = i / SEG, x = bez(t, cv.ax, cv.mx, cv.bx), y = bez(t, cv.ay, cv.my, cv.by), t2 = Math.min(1, t + 0.01);
-      let dx = bez(t2, cv.ax, cv.mx, cv.bx) - x, dy = bez(t2, cv.ay, cv.my, cv.by) - y; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
-      if (t2 === t) { dx = cv.bx - cv.mx; dy = cv.by - cv.my; const l2 = Math.hypot(dx, dy) || 1; dx /= l2; dy /= l2; }
-      const w = width * (0.7 + 0.3 * t);
-      len += Math.hypot(x - px, y - py); px = x; py = y;
-      pos[i * 6] = x - dy * w; pos[i * 6 + 1] = -(y + dx * w); pos[i * 6 + 3] = x + dy * w; pos[i * 6 + 4] = -(y - dx * w);
-      uv[i * 4] = uv[i * 4 + 2] = len / width;
-    }
-    m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.aUV.needsUpdate = true; m.visible = true;
-  }
 
   // ---------------------------------------------------------------- effects: fluff travelling up the yarn, sparkles, rings
   const dotTex = softDot(0.05), fx = [];
@@ -112,10 +125,18 @@ export function createView(canvas, labelsEl) {
   }
 
   // ---------------------------------------------------------------- level setup
-  const m4 = new THREE.Matrix4();
-  function placeVox(i, k) { const b = g.board; m4.makeScale(k, k, k).setPosition(b.X[i] - off[0], b.Y[i] - off[1], b.Z[i] - off[2]); meshes[vmap[i * 2]].setMatrixAt(vmap[i * 2 + 1], m4); meshes[vmap[i * 2]].instanceMatrix.needsUpdate = true; }
+  const m4 = new THREE.Matrix4(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _qq = new THREE.Quaternion();
+  function placeVox(i, k, lift, sq) {
+    const b = g.board; _p.set(b.X[i] - off[0], b.Y[i] - off[1], b.Z[i] - off[2]); if (lift) _p.add(lift);
+    if (sq) _s.set(k * sq.x, k * sq.y, k * sq.z); else _s.set(k, k, k);
+    m4.compose(_p, _qq, _s); meshes[vmap[i * 2]].setMatrixAt(vmap[i * 2 + 1], m4); meshes[vmap[i * 2]].instanceMatrix.needsUpdate = true;
+  }
+  const vlocal = (v, out) => { const b = g.board; return out.set(b.X[v] - off[0], b.Y[v] - off[1], b.Z[v] - off[2]); };
+  // which way is "out of the fabric" for a stitch on the bottom rows: sideways away from the axis, and down
+  function outward(v, out) { vlocal(v, out); const h = Math.hypot(out.x, out.z); if (h < 0.3) return out.set(0, -1, 0); return out.set(out.x / h * 0.75, -0.66, out.z / h * 0.75).normalize(); }
+  let heads = [];
   V.setLevel = (level, game) => {
-    lv = level; g = game; anims = [];
+    lv = level; g = game; anims = []; heads = [];
     for (const m of meshes) { model.remove(m); m.material.dispose(); m.dispose?.(); }
     meshes = []; dims = level.shape.dims; off = [(dims[0] - 1) / 2, (dims[1] - 1) / 2, (dims[2] - 1) / 2];
     const b = g.board; vmap = new Int32Array(b.V * 2);
@@ -134,7 +155,7 @@ export function createView(canvas, labelsEl) {
     for (const o of spoolObjs) ov.remove(o);
     spoolObjs = level.spools.map((s, id) => { const o = makeSpool(level.shape.colors[s.c]); o.visible = false; o.userData.id = id; o.userData.init = false; ov.add(o); return o; });
     const hid = spoolMats(hiddenHex); spoolObjs.forEach(o => { o.userData.hidMat = hid; });
-    for (const y of yarns) ov.remove(y); yarns = [];
+    for (const y of yarns) scene.remove(y); yarns = [];
     for (const f of fx) f.s.visible = false; fx.length = 0;
     labelsEl.innerHTML = ''; labels = spoolObjs.map(() => { const d = document.createElement('div'); d.className = 'lbl'; labelsEl.appendChild(d); d._t = ''; return d; });
     V.resize(true);
@@ -196,19 +217,27 @@ export function createView(canvas, labelsEl) {
   // ---------------------------------------------------------------- events from the sim
   const tmp = new THREE.Vector3(), sp = {};
   function stitchScreen(v, out) {
-    const b = g.board; tmp.set(b.X[v] - off[0], b.Y[v] - off[1], b.Z[v] - off[2]);
-    model.localToWorld(tmp); tmp.project(cam); const S = V.lay.shape;
-    out.x = S.x + (tmp.x * 0.5 + 0.5) * S.w; out.y = S.y + (-tmp.y * 0.5 + 0.5) * S.h; return out;
+    vlocal(v, tmp); model.localToWorld(tmp); tmp.project(cam);
+    out.x = (tmp.x * 0.5 + 0.5) * V.W; out.y = (-tmp.y * 0.5 + 0.5) * V.H; return out;
   }
+  // the yarn's start slides from stitch to stitch over one tick, so it looks like it is unzipping the row
+  const _h = new THREE.Vector3();
+  function headPos(h) { const k = Math.min(1, (V.t - h.t0) * 20 * (V.speed || 1)); return _h.copy(h.prev).lerp(h.cur, k * k * (3 - 2 * k)); }
+  // a point in the 3D scene under a screen pixel, at the depth of the shape
+  const _r = new THREE.Vector3();
+  function screenTo3D(sx, sy, depth, out) { out.set(sx / V.W * 2 - 1, 1 - sy / V.H * 2, 0.5).unproject(cam); _r.copy(out).sub(cam.position).normalize(); return out.copy(cam.position).addScaledVector(_r, depth); }
   const slotAnchor = (k) => { const c = V.lay.slots.cells[k]; return { x: c.x + c.w / 2, y: c.y + c.h * 0.42 }; };
   V.onEvent = (e) => {
     if (!g || V.home) return;
     const b = g.board;
     if (e.t === 'take') {
-      anims.push({ v: e.v, t: 0 });
+      const n = outward(e.v, new THREE.Vector3());
+      anims.push({ v: e.v, t: 0, n });
+      const h = heads[e.slot] || (heads[e.slot] = { prev: new THREE.Vector3(), cur: new THREE.Vector3(), n: new THREE.Vector3(), t0: 0, has: false });
+      if (h.has) h.prev.copy(headPos(h)); else vlocal(e.v, h.prev);
+      vlocal(e.v, h.cur); h.n.copy(n); h.t0 = V.t; h.has = true;
       for (const d of DIRS) { const x = b.X[e.v] + d[0], y = b.Y[e.v] + d[1], z = b.Z[e.v] + d[2]; if (x < 0 || y < 0 || z < 0 || x >= dims[0] || y >= dims[1] || z >= dims[2]) continue;
-        const n = b.grid[(y * dims[2] + z) * dims[0] + x]; if (n >= 0 && b.alive[n]) anims.push({ v: n, t: 0, grow: true }); }
-      if (V.lay && Math.random() < 0.55) { stitchScreen(e.v, sp); const a = slotAnchor(e.slot); spawn({ cv: yarnCurve(sp.x, sp.y, a.x, a.y), life: 0.38, size: 15, color: lv.shape.colors[b.C[e.v]] }); }
+        const n = b.grid[(y * dims[2] + z) * dims[0] + x]; if (n >= 0 && b.alive[n]) anims.push({ v: n, t: 0, grow: true, tug: d }); }
     }
     if (e.t === 'full') {
       spoolObjs[e.id].userData.pop = 0;
@@ -216,7 +245,8 @@ export function createView(canvas, labelsEl) {
       for (let i = 0; i < 14; i++) { const ang = i / 14 * Math.PI * 2; spawn({ x: a.x, y: a.y, vx: Math.cos(ang) * 170, vy: Math.sin(ang) * 170 - 60, grav: 1, life: 0.6, size: 13, color: i % 2 ? '#fff6c0' : hex }); }
       spawn({ x: a.x, y: a.y, vx: 0, vy: 0, life: 0.45, size: 40, grow: 2.2, color: '#ffffff' });
     }
-    if (e.t === 'tap') spoolObjs[e.id].userData.punch = 1;
+    if (e.t === 'tap') { spoolObjs[e.id].userData.punch = 1; if (heads[e.slot]) heads[e.slot].has = false; }
+    if (e.t === 'free' || e.t === 'back') { if (heads[e.slot]) heads[e.slot].has = false; }
   };
 
   // ---------------------------------------------------------------- frame
@@ -226,14 +256,18 @@ export function createView(canvas, labelsEl) {
     const L = V.lay, b = g.board, S = L.shape;
     if (now - V.dragT > 2.2) V.yaw += dt * 0.2;
     const rad = 0.5 * Math.hypot(dims[0], dims[1], dims[2]) + 0.4, aspect = S.w / S.h;
-    cam.aspect = aspect; cam.fov = 30; cam.updateProjectionMatrix();
+    cam.fov = 30; cam.setViewOffset(S.w, S.h, -S.x, -S.y, V.W, V.H);
     const vf = THREE.MathUtils.degToRad(cam.fov) / 2, hf = Math.atan(Math.tan(vf) * aspect), dist = rad / Math.sin(Math.min(vf, hf)) * (V.home ? 1.0 : 1.04);
     cam.position.set(Math.sin(V.yaw) * Math.cos(V.pitch) * dist, Math.sin(V.pitch) * dist, Math.cos(V.yaw) * Math.cos(V.pitch) * dist); cam.lookAt(0, -0.05 * dims[1], 0);
     model.position.y = Math.sin(V.t * 1.3) * 0.12; shadow.material.opacity = 0.5 - Math.sin(V.t * 1.3) * 0.06;
     for (let i = anims.length - 1; i >= 0; i--) { // pulled stitches shrink away, newly uncovered ones swell in
       const a = anims[i]; a.t += dt;
-      if (a.grow) { const k = Math.min(1, a.t / 0.12); placeVox(a.v, b.alive[a.v] ? 0.85 + 0.15 * k : 0); if (k >= 1 || !b.alive[a.v]) anims.splice(i, 1); }
-      else { const k = Math.max(0, 1 - a.t / 0.16); placeVox(a.v, k * (1 + 0.25 * Math.sin(k * Math.PI))); if (k <= 0) anims.splice(i, 1); }
+      if (a.grow) { const k = Math.min(1, a.t / 0.14); if (!b.alive[a.v]) { anims.splice(i, 1); continue; }
+        const tug = Math.sin(k * Math.PI) * 0.08; _lift.set(-a.tug[0] * tug, -a.tug[1] * tug, -a.tug[2] * tug); placeVox(a.v, 0.94 + 0.06 * k, _lift); if (k >= 1) anims.splice(i, 1); }
+      else { const k = Math.min(1, a.t / 0.14); _lift.copy(a.n).multiplyScalar(0.3 * k);
+        // the stitch is drawn out of the fabric: it flattens towards the yarn and is gone
+        const th = Math.max(0.05, 1 - k * 1.3), w = 1 - k * 0.5; _sq.set(Math.abs(a.n.x) > 0.5 ? th : w, Math.abs(a.n.y) > 0.5 ? th : w, Math.abs(a.n.z) > 0.5 ? th : w);
+        placeVox(a.v, 1 - k * k, _lift, _sq); if (k >= 1) { placeVox(a.v, 0); anims.splice(i, 1); } }
     }
     fxStep(dt);
     if (V.home) {
@@ -252,7 +286,8 @@ export function createView(canvas, labelsEl) {
         lbl = sl.ph === PH.OUT ? '' : String(spool.left);
         if (sl.ph === PH.PULL && sl.idle < 2) u.spin.rotation.x -= dt * 16;
         u.wait = sl.ph === PH.PULL && sl.idle > 6;
-        if (sl.head >= 0 && sl.ph !== PH.OUT) { if (!yarns[yi]) yarns[yi] = makeYarn(); stitchScreen(sl.head, sp); setYarn(yarns[yi], yarnCurve(sp.x, sp.y, tx, ty - c.h * 0.08), Math.max(2.6, c.w * 0.05), u.hex); yi++; }
+        const h = heads[k];
+        if (h && h.has && sl.ph !== PH.OUT) { if (!yarns[yi]) yarns[yi] = makeYarn(); drawYarn(yarns[yi], h, o.position.x, -o.position.y - c.h * 0.05, u.hex, u.wait); yi++; }
       } else {
         const col = g.cols[spool.col], d = col.indexOf(id);
         if (d < 0 || d > 2 || spool.left <= 0) vis = false;
@@ -282,11 +317,26 @@ export function createView(canvas, labelsEl) {
     for (let i = 0; i < g.cols.length; i++) { const col = g.cols[i]; for (let d = 0; d < Math.min(2, col.length - 1); d++) { const a = g.spools[col[d]]; if (a.link === col[d + 1]) V.links.push({ x: T.cols[i].cx, y1: T.y + T.L * 0.42 + d * T.rowH, y2: T.y + T.L * 0.42 + (d + 1) * T.rowH }); } }
     draw(S);
   };
+  const YP = Array.from({ length: 8 }, () => new THREE.Vector3()), _a = new THREE.Vector3(), _w = new THREE.Vector3(), _sd = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function drawYarn(m, h, sx, sy, hex, waiting) {
+    const H = headPos(h), n = h.n, dist = cam.position.length();
+    const px = 2 * dist * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) / V.lay.shape.h; // world units per screen pixel near the shape
+    _w.copy(H).add(model.position);
+    _sd.crossVectors(n, UP); if (_sd.lengthSq() < 0.01) _sd.set(1, 0, 0); _sd.normalize();
+    // the yarn hooks out of the stitch in a little loop, then falls away towards its spool
+    YP[0].copy(_w).addScaledVector(n, 0.12);
+    YP[1].copy(_w).addScaledVector(n, 0.34).addScaledVector(_sd, 0.3);
+    YP[2].copy(_w).addScaledVector(n, 0.62).addScaledVector(_sd, -0.05);
+    YP[3].copy(_w).addScaledVector(n, 1.0).addScaledVector(_sd, -0.2);
+    YP[4].copy(_w).addScaledVector(n, 1.6).y -= 0.9;
+    screenTo3D(sx, sy, dist, _a);
+    YP[7].copy(_a); YP[6].copy(_a); YP[6].y += 24 * px; YP[6].lerp(YP[4], 0.12);
+    YP[5].copy(YP[4]).lerp(YP[6], 0.5); YP[5].y -= Math.min(3, YP[4].distanceTo(YP[6]) * 0.12) + (waiting ? 0.4 : 0);
+    setYarn(m, YP, Math.max(0.07, 3.2 * px), hex, waiting ? 0.02 : 0.07);
+  }
   function draw(S) {
     renderer.setScissorTest(false); renderer.setViewport(0, 0, V.W, V.H); renderer.clear(true, true, true);
-    renderer.setScissorTest(true); renderer.setScissor(S.x, V.H - S.y - S.h, S.w, S.h); renderer.setViewport(S.x, V.H - S.y - S.h, S.w, S.h);
     renderer.render(scene, cam);
-    renderer.setScissorTest(false); renderer.setViewport(0, 0, V.W, V.H);
     if (!V.home) { renderer.clearDepth(); renderer.render(ov, ocam); }
   }
   V.paintLabel = () => {};
