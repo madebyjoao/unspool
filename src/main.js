@@ -5,7 +5,7 @@ import { newGame, step, tap, canTap, front, sendBack, addSlot, reach, PH, TPS } 
 import { symSvg } from './knit.js';
 import { sfx, unlock, setSound } from './audio.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 const $ = (id) => document.getElementById(id);
 const SAVE = 'unspool.meta.v1';
 const COST = { slot: 120, back: 80 };
@@ -35,9 +35,12 @@ function drawFrames() {
   const key = mode + '|' + (g ? g.slots.length : 0) + '|' + L.slots.cells.map(c => c.x | 0).join(',') + '|' + (L.tray.y | 0) + (backMode ? 'b' : '');
   if (key === frameKey) return; frameKey = key;
   const f = $('frames'); f.innerHTML = '';
+  const S = L.shape, ped = $('ped'), pw = Math.min(S.w * 0.75, S.h * 0.9);
+  Object.assign(ped.style, { left: S.x + S.w / 2 - pw / 2 + 'px', top: S.y + S.h * (mode === 'home' ? 0.8 : 0.84) - pw * 0.09 + 'px', width: pw + 'px', height: pw * 0.18 + 'px' });
   if (mode !== 'play') return;
   const T = L.tray, p = document.createElement('div'); p.className = 'trayp';
-  Object.assign(p.style, { left: T.x - 4 + 'px', top: T.y - 10 + 'px', width: T.w + 8 + 'px', height: T.h + 14 + 'px' }); f.appendChild(p);
+  Object.assign(p.style, { left: T.x - 4 + 'px', top: T.y - 12 + 'px', width: T.w + 8 + 'px', height: T.h + 16 + 'px' }); f.appendChild(p);
+  T.cols.forEach((c) => { const l = document.createElement('div'); l.className = 'lane'; Object.assign(l.style, { left: c.x + 5 + 'px', top: T.y - 4 + 'px', width: c.w - 10 + 'px', height: T.h + 1 + 'px' }); f.appendChild(l); });
   L.slots.cells.forEach((c, k) => { const d = document.createElement('div'); d.className = 'slot' + (k >= DIFFS[meta.diff].slots ? ' extra' : '') + (backMode && g.slots[k].s >= 0 && g.slots[k].ph === PH.PULL ? ' pick' : '');
     Object.assign(d.style, { left: c.x + 'px', top: c.y + 'px', width: c.w + 'px', height: c.h + 'px' }); f.appendChild(d); });
   T.cols.forEach((c, i) => { const m = document.createElement('div'); m.className = 'more'; m.id = 'more' + i; m.style.left = c.cx + 'px'; m.style.top = (T.y + T.L * 0.42 + 2.55 * T.rowH) + 'px'; f.appendChild(m); });
@@ -83,7 +86,7 @@ function startLevel(n) {
   lv = makeLevel(n); g = newGame(lv, DIFFS[meta.diff].slots);
   V.home = false; V.setLevel(lv, g); frameKey = ''; moreKey = ''; linkKey = '';
   $('home').classList.remove('on'); $('top').classList.add('on'); $('bottom').classList.add('on');
-  $('lvname').textContent = `Level ${n} · ${lv.title}`; setCoins(); setBoosts(); setProgress(); drawFrames();
+  $('lvname').innerHTML = `Level ${n}<small>${lv.title}</small>`; setCoins(); setBoosts(); setProgress(); drawFrames();
   if (!meta.seenHow) { meta.seenHow = true; saveMeta(); openHow(true); }
   else if (lv.def.tip === 'links') panel('Linked spools', '<p>A dotted line joins two spools. Tapping the front one sends <b>both</b> to the slots, so you need two free slots.</p>', [['Got it', 'g', closeOv]]);
   else if (lv.def.tip === 'hidden') panel('Hidden spools', '<p>Some spools show a <b>?</b> until they reach the front of their row. Keep a slot free for surprises.</p>', [['Got it', 'g', closeOv]]);
@@ -132,7 +135,8 @@ function openWin() {
   sfx.win(); confetti();
   const n = lv.n, coins = Math.round((20 + 4 * Math.min(n, 30)) * DIFFS[meta.diff].coins + (usedBoost ? 0 : 10));
   meta.coins += coins; meta.wins++; if (meta.level === n) meta.level = n + 1; saveMeta(); setCoins();
-  panel('Level complete!', `<p>${lv.title} unravelled${usedBoost ? '' : ' with no boosts'}!</p><div class="reward"><span class="coin"></span>+${coins}</div>`,
+  const st = usedBoost ? 2 : 3, star = (on) => `<svg viewBox="0 0 64 64"><path d="M32 4l8.6 17.6 19.4 2.8-14 13.6 3.3 19.3L32 48.2 14.7 57.3 18 38 4 24.4l19.4-2.8z" fill="${on ? 'url(#sg)' : '#d6d1f0'}" stroke="${on ? '#b86e06' : '#b5aee0'}" stroke-width="3" stroke-linejoin="round"/><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff2a0"/><stop offset=".5" stop-color="#ffd23a"/><stop offset="1" stop-color="#f09a12"/></linearGradient></defs></svg>`;
+  panel('Level complete!', `<div class="stars">${star(true)}${star(true)}${star(st > 2)}</div><p>${lv.title} unravelled${usedBoost ? '' : ' with no boosts'}!</p><div class="reward"><span class="coin"></span>+${coins}</div>`,
     [['Next level', 'g', () => startLevel(meta.level)], ['Home', 'x', showHome]]);
 }
 function confetti() {

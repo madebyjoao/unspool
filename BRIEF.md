@@ -8,6 +8,12 @@
 - **Source:** private repo `madebyjoao/unspool`. Bump `VERSION` in `src/main.js` each release.
 - **Updates on the phone:** the app compares its `app.js?v=<hash>` with a no-store fetch of `index.html?check=` on launch, on return and every 5 min; reloads at once on the home screen, mid-level shows "Update ready" and reloads when you go home. `dist/sw.js` precaches everything (cache `unspool-<hash>`): offline play works on Pages.
 
+## v0.2.0 (12 Dec 2026) — graphics overhaul (user: "looks like a game from 1990")
+- Stitches: soft pillow geometry per cell (`knitGeometry(6, 0.1)`, 432 tris) + strong V-lobe normal map with twisted fibres (`fibreNormal`) + groove-darkening colour map with the colour symbol (`symbolMaps`); MeshPhysicalMaterial with sheen (yarn look), RoomEnvironment light, warm key + lilac rim; inner stitches stay hidden until uncovered, then swell in; contact shadow + gentle bob.
+- Spools: lathe flanges with clearcoat, wound yarn with thread-groove normal map, wobble when flying, spin while pulling.
+- Yarn strands: shaded ribbon with a moving twisted ply. Effects: fluff puffs travel up the strand, sparkle burst + ring when a spool fills.
+- Look: violet-blue gradient with a faint knit pattern and a glow behind the shape, glassy HUD pills, recessed slot cups, tray with lanes, white pop-up cards, stars on the win card (3 = no boosts).
+
 ## Rules (`src/sim.js`, pure)
 - Shape = coloured voxels ("stitches"). It **unravels from the bottom**: only the lowest row with stitches left can be pulled (`WIN` = extra rows, 0).
 - Spools sit in columns; tap the front one → it flies into a free slot (`IN_T` 7 ticks). Each tick (20/s, x2 button) every spool in a slot pulls one stitch of its colour from that row (nearest to its last stitch, so the strand looks continuous). At 0 it leaves (`OUT_T` 8).
