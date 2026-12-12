@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unspool">
+<meta name="theme-color" content="#1d3366">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Unspool</title>
+<style>
+@font-face { font-family: 'Lilita One'; src: url(assets/fonts/lilita.woff2) format('woff2'); font-display: block; }
+@font-face { font-family: 'Nunito'; font-weight: 800; src: url(assets/fonts/nunito-800.woff2) format('woff2'); }
+@font-face { font-family: 'Nunito'; font-weight: 900; src: url(assets/fonts/nunito-900.woff2) format('woff2'); }
+:root { --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
+  --ink: #fff; --dim: #b8c6ec; --gold: #ffd257; --panel: #22397a; --panel2: #18295c; --line: #6f8fe0; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font-family: 'Nunito', system-ui, -apple-system, sans-serif; font-weight: 800; touch-action: none; overscroll-behavior: none;
+  background: radial-gradient(120% 80% at 50% 20%, #34539c 0%, #233f85 45%, #182c63 100%) fixed; background-color: #1d3366; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; padding: 0; }
+.T { font-family: 'Lilita One', 'Nunito', sans-serif; font-weight: 400; letter-spacing: .02em; -webkit-text-stroke: 1.2px rgba(10,20,50,.85); paint-order: stroke fill; text-shadow: 0 2px 0 rgba(10,20,50,.6); }
+#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 2; }
+#frames, #links, #labels { position: fixed; inset: 0; pointer-events: none; }
+#frames { z-index: 1; } #links { z-index: 3; } #labels { z-index: 4; }
+.slot { position: absolute; border-radius: 14px; background: linear-gradient(#152555, #1c2f66); border: 2px solid #5a78cc; box-shadow: inset 0 3px 8px rgba(0,0,0,.45), 0 2px 0 rgba(255,255,255,.08); transition: border-color .2s, box-shadow .2s; }
+.slot.extra { border-color: #ffd257; }
+.slot.pick { border-color: #ffd257; box-shadow: 0 0 0 3px rgba(255,210,87,.5), inset 0 3px 8px rgba(0,0,0,.45); animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { box-shadow: 0 0 0 6px rgba(255,210,87,.25), inset 0 3px 8px rgba(0,0,0,.45); } }
+.trayp { position: absolute; border-radius: 18px; background: rgba(10,20,55,.28); border: 2px solid rgba(120,150,230,.18); }
+.more { position: absolute; transform: translate(-50%, 0); font-size: 12px; color: var(--dim); background: rgba(10,20,55,.55); padding: 1px 7px; border-radius: 9px; }
+.lnk { position: absolute; width: 0; border-left: 4px dotted #fff; transform: translateX(-2px); opacity: .9; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+.lbl { position: absolute; left: 0; top: 0; display: none; white-space: nowrap; font-family: 'Lilita One', sans-serif; color: #fff; -webkit-text-stroke: 1.4px #0d1530; paint-order: stroke fill; text-shadow: 0 2px 0 rgba(10,20,50,.7); line-height: 1; will-change: transform; }
+.lbl b { font-weight: 400; position: relative; top: .18em; left: .12em; }
+.lbl i { position: absolute; width: .62em; height: .62em; left: -.42em; top: -.28em; }
+.lbl i svg { width: 100%; height: 100%; display: block; }
+.lbl.d1 { opacity: .85; } .lbl.d2 { opacity: .7; }
+.lbl.w b { color: #bcd2ff; }
+.lbl.h b { color: #e6e9ff; font-size: 1.15em; left: 0; }
+/* HUD */
+.hud { position: fixed; z-index: 5; display: none; }
+.hud.on { display: flex; }
+#top { left: 0; right: 0; top: 0; padding: calc(var(--st) + 8px) calc(var(--sr) + 10px) 0 calc(var(--sl) + 10px); align-items: center; gap: 8px; }
+#top .mid { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+#lvname { font-size: 19px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.prog { width: min(220px, 70%); height: 9px; border-radius: 5px; background: rgba(8,16,45,.6); border: 1.5px solid rgba(140,170,240,.4); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 0; background: linear-gradient(#9ff07a, #4cc23a); border-radius: 5px; transition: width .25s; }
+.rb { width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; background: linear-gradient(#4f6fd0, #3651a8); border: 2px solid #1a2a66; box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 3px 0 #142050; font-family: 'Lilita One'; font-size: 18px; }
+.rb:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255,255,255,.3), 0 1px 0 #142050; }
+.rb svg { width: 22px; height: 22px; }
+.rb.on { background: linear-gradient(#ffd25a, #f0901a); border-color: #6a3304; color: #fff; }
+.coins { display: inline-flex; align-items: center; gap: 5px; height: 34px; padding: 0 12px 0 6px; border-radius: 17px; background: rgba(8,16,45,.6); border: 2px solid rgba(140,170,240,.35); font-family: 'Lilita One'; font-size: 17px; }
+.coin { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff2a8, #ffc928 45%, #d88a10); border: 2px solid #8a5306; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); display: inline-block; flex: none; }
+#bottom { left: 0; right: 0; bottom: 0; padding: 0 calc(var(--sr) + 10px) calc(var(--sb) + 8px) calc(var(--sl) + 10px); justify-content: center; gap: 12px; }
+.boost { position: relative; display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 16px 0 10px; border-radius: 16px; background: linear-gradient(#6ad0ff, #2f8be0); border: 2px solid #12407a; box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 4px 0 #0e2f5c; font-family: 'Lilita One'; font-size: 16px; }
+.boost.b2 { background: linear-gradient(#ffb0e6, #d65bb5); border-color: #5a1048; box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 4px 0 #4a0c3c; }
+.boost:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 1px 0 #0e2f5c; }
+.boost svg { width: 28px; height: 28px; }
+.boost .n { position: absolute; top: -8px; right: -8px; min-width: 24px; height: 24px; padding: 0 5px; border-radius: 12px; background: #fff; color: #1a2a66; font-size: 14px; display: flex; align-items: center; justify-content: center; border: 2px solid #1a2a66; -webkit-text-stroke: 0; }
+.boost .n.c { background: #ffd257; }
+.boost.off { filter: grayscale(.8) brightness(.7); }
+.boost.act { outline: 3px solid #ffd257; outline-offset: 2px; }
+/* screens and panels */
+.scr { position: fixed; inset: 0; z-index: 6; display: none; }
+.scr.on { display: block; }
+#home { padding: calc(var(--st) + 10px) calc(var(--sr) + 14px) calc(var(--sb) + 14px) calc(var(--sl) + 14px); }
+#home .hd { display: flex; justify-content: space-between; align-items: center; }
+#home .title { position: absolute; left: 0; right: 0; top: calc(var(--st) + 64px); text-align: center; }
+#home .title h1 { margin: 0; font-size: 58px; line-height: 1; color: #fff; -webkit-text-stroke: 2.5px #0d1838; text-shadow: 0 5px 0 #0d1838, 0 8px 16px rgba(0,0,0,.4); }
+#home .title h1 span { color: #ffd257; }
+#home .title p { margin: 6px 0 0; color: var(--dim); font-size: 14px; }
+#home .foot { position: absolute; left: 0; right: 0; bottom: calc(var(--sb) + 18px); display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.play { min-width: 230px; height: 66px; border-radius: 22px; font-family: 'Lilita One'; font-size: 28px; color: #fff; -webkit-text-stroke: 1.5px #1a4a0e; paint-order: stroke fill; text-shadow: 0 3px 0 #1a4a0e;
+  background: linear-gradient(#a6f574 0%, #5fd23a 50%, #48b82a 51%, #379a1e 100%); border: 3px solid #1d4a0e; box-shadow: inset 0 3px 0 rgba(255,255,255,.45), 0 6px 0 #1a4010, 0 10px 18px rgba(0,0,0,.35); animation: breathe 1.6s ease-in-out infinite; }
+.play:active { transform: translateY(4px); box-shadow: inset 0 3px 0 rgba(255,255,255,.45), 0 2px 0 #1a4010; }
+.play small { display: block; font-size: 14px; -webkit-text-stroke: .8px #1a4a0e; opacity: .95; }
+@keyframes breathe { 50% { transform: scale(1.035); } }
+.seg { display: flex; background: rgba(8,16,45,.6); border: 2px solid rgba(140,170,240,.35); border-radius: 16px; padding: 3px; gap: 3px; }
+.seg button { padding: 8px 14px; border-radius: 12px; font-family: 'Lilita One'; font-size: 15px; color: var(--dim); }
+.seg button.on { background: linear-gradient(#5f82e6, #3d5cc0); color: #fff; box-shadow: inset 0 2px 0 rgba(255,255,255,.25); }
+.ver { font-size: 11px; color: rgba(184,198,236,.6); }
+.ov { position: fixed; inset: 0; z-index: 8; display: none; align-items: center; justify-content: center; background: rgba(6,12,35,.62); padding: 20px; }
+.ov.on { display: flex; }
+.card { width: min(360px, 100%); max-height: 100%; overflow: auto; background: linear-gradient(#2c4a9a, #1d336e); border: 3px solid #8fb0ff; border-radius: 22px; box-shadow: inset 0 3px 0 rgba(255,255,255,.18), 0 12px 30px rgba(0,0,0,.5); padding: 20px 18px 18px; text-align: center; animation: pop .25s ease-out; }
+@keyframes pop { from { transform: scale(.85); opacity: 0; } }
+.card h2 { margin: 0 0 6px; font-size: 32px; }
+.card p.sub { font-size: 13px; color: #b8c6ec; margin-top: -4px; }
+.card p { margin: 6px 0 12px; color: #dfe7ff; font-size: 15px; line-height: 1.35; }
+.card .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 12px; }
+.btn { min-height: 50px; padding: 0 20px; border-radius: 16px; font-family: 'Lilita One'; font-size: 19px; color: #fff; -webkit-text-stroke: 1px rgba(10,20,50,.7); paint-order: stroke fill; text-shadow: 0 2px 0 rgba(0,0,0,.3);
+  background: linear-gradient(#6f8fff, #4058d8); border: 2px solid #1a2470; box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 4px 0 #141c58; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn:active { transform: translateY(3px); box-shadow: inset 0 2px 0 rgba(255,255,255,.35), 0 1px 0 #141c58; }
+.btn.g { background: linear-gradient(#a6f574, #45b02a); border-color: #1d4a0e; box-shadow: inset 0 2px 0 rgba(255,255,255,.4), 0 4px 0 #1a4010; }
+.btn.o { background: linear-gradient(#ffd25a, #f0901a); border-color: #6a3304; box-shadow: inset 0 2px 0 rgba(255,255,255,.45), 0 4px 0 #5a2a04; }
+.btn.x { background: linear-gradient(#6a7290, #474e6a); border-color: #22263a; box-shadow: inset 0 2px 0 rgba(255,255,255,.2), 0 4px 0 #1a1d2c; }
+.btn.off { filter: grayscale(.85) brightness(.7); }
+.btn .coin { width: 20px; height: 20px; }
+.opt { display: flex; align-items: center; justify-content: space-between; padding: 10px 4px; border-bottom: 1px solid rgba(255,255,255,.1); font-size: 16px; text-align: left; }
+.tog { width: 56px; height: 32px; border-radius: 16px; background: #3a466e; position: relative; border: 2px solid #1a2050; flex: none; }
+.tog::after { content: ''; position: absolute; top: 2px; left: 2px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+.tog.on { background: #4cc23a; } .tog.on::after { left: 26px; }
+.how { text-align: left; font-size: 15px; line-height: 1.4; color: #e6ecff; margin: 0; padding-left: 20px; }
+.how li { margin: 6px 0; }
+.big { font-size: 46px; margin: 4px 0; }
+.reward { display: inline-flex; align-items: center; gap: 8px; font-family: 'Lilita One'; font-size: 30px; padding: 6px 18px; border-radius: 18px; background: rgba(8,16,45,.5); }
+.reward .coin { width: 30px; height: 30px; }
+#toast { position: fixed; z-index: 9; left: 50%; top: calc(var(--st) + 70px); transform: translate(-50%, -20px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; background: rgba(8,16,45,.88); border: 2px solid #8fb0ff; border-radius: 16px; padding: 10px 16px; font-size: 15px; max-width: 86vw; text-align: center; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
+#conf { position: fixed; inset: 0; z-index: 7; pointer-events: none; overflow: hidden; }
+#conf i { position: absolute; top: -20px; width: 10px; height: 14px; border-radius: 2px; animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+#hand { position: fixed; z-index: 7; width: 54px; height: 54px; pointer-events: none; display: none; animation: tapme 1s ease-in-out infinite; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+@keyframes tapme { 50% { transform: translate(4px, 10px) scale(.92); } }
+#load { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 14px; background: #1d3366; transition: opacity .4s; }
+#load h1 { margin: 0; font-size: 48px; }
+.spinner { width: 46px; height: 46px; border-radius: 50%; border: 5px solid rgba(255,255,255,.2); border-top-color: #ffd257; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.shake { animation: shake .3s; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (orientation: landscape) { #bottom { left: 50%; } #home .title { left: 50%; top: calc(var(--st) + 66px); } #home .title h1 { font-size: 50px; } #home .foot { left: 50%; } }
+</style>
+</head>
+<body>
+<div id="frames"></div>
+<canvas id="c"></canvas>
+<div id="links"></div>
+<div id="labels"></div>
+<div id="conf"></div>
+
+<div id="top" class="hud">
+  <button class="rb" id="b-pause" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="1.5" fill="#fff"/><rect x="14" y="4" width="5" height="16" rx="1.5" fill="#fff"/></svg></button>
+  <div class="mid"><div id="lvname" class="T">Level 1</div><div class="prog"><i id="prog"></i></div></div>
+  <div class="coins T" id="g-coins"><span class="coin"></span><span>0</span></div>
+  <button class="rb" id="b-speed" aria-label="Speed">x2</button>
+</div>
+<div id="bottom" class="hud">
+  <button class="boost T" id="b-slot"><svg viewBox="0 0 32 32"><rect x="3" y="8" width="26" height="18" rx="5" fill="#123a78" stroke="#fff" stroke-width="2.5"/><path d="M16 11v12M10 17h12" stroke="#ffd257" stroke-width="4" stroke-linecap="round"/></svg>+1 Slot<span class="n">0</span></button>
+  <button class="boost b2 T" id="b-back"><svg viewBox="0 0 32 32"><path d="M8 14a9 9 0 1 1 2 9" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/><path d="M3 9l5 6 6-4" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>Send back<span class="n">0</span></button>
+</div>
+
+<div id="home" class="scr">
+  <div class="hd"><button class="rb" id="b-set" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm8 3.5l2-1.6-2-3.4-2.4.8a7.8 7.8 0 0 0-1.6-.9L15.5 4h-4l-.5 2.9c-.6.2-1.1.5-1.6.9L7 7 5 10.4 7 12l-2 1.6L7 17l2.4-.8c.5.4 1 .7 1.6.9l.5 2.9h4l.5-2.9c.6-.2 1.1-.5 1.6-.9L20 17l2-3.4z" fill="#fff"/></svg></button>
+    <div class="coins T" id="h-coins"><span class="coin"></span><span>0</span></div></div>
+  <div class="title"><h1 class="T">Un<span>spool</span></h1><p>Unwind the yarn, clear the shape</p></div>
+  <div class="foot">
+    <div id="h-shape" class="T" style="font-size:18px"></div>
+    <button class="play" id="b-play">Level 1</button>
+    <div class="seg" id="diff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div>
+    <div class="ver" id="ver"></div>
+  </div>
+</div>
+
+<div class="ov" id="ov"><div class="card" id="card"></div></div>
+<div id="toast"></div>
+<svg id="hand" viewBox="0 0 64 64"><path d="M26 6c3 0 5 2 5 5v17l3-1c3-1 6 1 6 1l2-1c3-1 6 1 6 1l2-1c3 0 6 2 6 6v12c0 9-6 15-15 15h-6c-6 0-10-3-13-8L13 39c-2-3 0-6 3-6 2 0 3 1 4 2l1 2V11c0-3 2-5 5-5z" fill="#fff" stroke="#1a2050" stroke-width="3"/></svg>
+<div id="load"><h1 class="T">Un<span style="color:#ffd257">spool</span></h1><div class="spinner"></div></div>
+<script src="app.js"></script>
+</body>
+</html>
