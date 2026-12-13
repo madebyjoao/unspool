@@ -11,7 +11,7 @@ await p.addInitScript((lvl) => { if (!sessionStorage.getItem('s')) { sessionStor
 await p.goto(`http://localhost:${PORT}/index.html`); await p.waitForTimeout(1200);
 const choose = () => p.evaluate(() => { // careful player: a front spool whose colour can be pulled now and isn't covered
   const u = window.__us, g = u.g, L = u.V.lay, b = g.board; if (!g || document.querySelector('#ov.on')) return null;
-  const reach = (c) => { let r = 0; for (let k = 0; k < b.expLen[c]; k++) if (b.Y[b.expList[c][k]] <= b.minY) r++; return r; };
+  const reach = (c) => b.len[b.minL * b.nc + c];
   const cover = {}; for (const s of g.slots) if (s.s >= 0) { const sp = g.spools[s.s]; cover[sp.c] = (cover[sp.c] || 0) + sp.left; }
   const free = g.slots.filter(s => s.s < 0).length, moving = g.slots.some(s => s.s >= 0 && (s.ph !== 2 || s.idle < 2));
   let best = -1, bs = 0;
@@ -29,8 +29,8 @@ for (const n of LEVELS) {
   while (Date.now() - t0 < 240000) {
     const st = await p.evaluate(() => ({ won: window.__us.g.won, ov: document.querySelector('#ov.on h2')?.textContent || '' }));
     if (st.ov === 'Level complete!') break;
-    if (st.ov) { console.log('panel:', st.ov, await p.evaluate(() => { const g = window.__us.g, b = g.board; const row = {}; for (let v = 0; v < b.V; v++) if (b.alive[v] && b.Y[v] === b.minY) row[b.C[v]] = (row[b.C[v]] || 0) + 1;
-      return JSON.stringify({ minY: b.minY, row, slots: g.slots.map(s => s.s < 0 ? '-' : g.spools[s.s].c + ':' + g.spools[s.s].left + ':ph' + s.ph), fronts: g.cols.map(c => c.slice(0, 3).map(id => g.spools[id].c + ':' + g.spools[id].left + (g.spools[id].link >= 0 ? 'L' : '')).join(' ')) }); })); await p.screenshot({ path: `/home/claude/shots/play_panel_${n}.png` }); await p.evaluate(() => document.querySelector('#ov .btn')?.click()); }
+    if (st.ov) { console.log('panel:', st.ov, await p.evaluate(() => { const g = window.__us.g, b = g.board; const row = {}; for (let v = 0; v < b.V; v++) if (b.alive[v] && b.layer[v] === b.minL) row[b.C[v]] = (row[b.C[v]] || 0) + 1;
+      return JSON.stringify({ minL: b.minL, row, slots: g.slots.map(s => s.s < 0 ? '-' : g.spools[s.s].c + ':' + g.spools[s.s].left + ':ph' + s.ph), fronts: g.cols.map(c => c.slice(0, 3).map(id => g.spools[id].c + ':' + g.spools[id].left + (g.spools[id].link >= 0 ? 'L' : '')).join(' ')) }); })); await p.screenshot({ path: `/home/claude/shots/play_panel_${n}.png` }); await p.evaluate(() => document.querySelector('#ov .btn')?.click()); }
     const pt = await choose(); if (pt) await p.mouse.click(pt.x, pt.y);
     await p.waitForTimeout(250);
   }

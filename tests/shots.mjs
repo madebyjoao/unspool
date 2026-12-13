@@ -19,7 +19,7 @@ for (const k of ONLY) {
   for (let i = 0; i < 14; i++) {
     const pt = await p.evaluate(() => { const u = window.__us, g = u.g, L = u.V.lay; if (!g) return null;
       const free = g.slots.filter(s => s.s < 0).length; if (free < 2) return null;
-      for (let c = 0; c < g.cols.length; c++) { const id = g.cols[c][0]; if (id === undefined) continue; const sp = g.spools[id]; let r = 0; const b = g.board; for (let k = 0; k < b.expLen[sp.c]; k++) if (b.Y[b.expList[sp.c][k]] <= b.minY) r++;
+      for (let c = 0; c < g.cols.length; c++) { const id = g.cols[c][0]; if (id === undefined) continue; const sp = g.spools[id]; const b = g.board, r = b.len[b.minL * b.nc + sp.c];
         if (r > 0) return { x: L.tray.cols[c].cx, y: L.tray.y + L.tray.L * 0.4 }; } return null; });
     if (pt) await p.mouse.click(pt.x, pt.y);
     await p.waitForTimeout(500);

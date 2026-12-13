@@ -5,7 +5,7 @@ import { newGame, step, tap, canTap, front, sendBack, addSlot, reach, PH, TPS } 
 import { symSvg } from './knit.js';
 import { sfx, unlock, setSound } from './audio.js';
 
-export const VERSION = '0.4.0';
+export const VERSION = '0.5.0';
 const $ = (id) => document.getElementById(id);
 const SAVE = 'unspool.meta.v1';
 const COST = { slot: 120, back: 80 };
@@ -53,9 +53,9 @@ function drawExtras() {
   const lk = (V.links || []).map(l => `${l.x | 0},${l.y1 | 0}`).join(';');
   if (lk !== linkKey) { linkKey = lk; $('links').innerHTML = (V.links || []).map(l => `<div class="lnk" style="left:${l.x}px;top:${l.y1}px;height:${l.y2 - l.y1}px"></div>`).join(''); }
 }
-V.paintLabel = (el, spool, txt, hid, dim, wait) => {
-  el.className = 'lbl' + (dim ? ' d' + dim : '') + (wait ? ' w' : '') + (hid ? ' h' : '');
-  el.innerHTML = (hid || !txt ? '' : `<i>${symSvg(lv.shape.syms[spool.c])}</i>`) + `<b>${txt}</b>`;
+V.paintLabel = (el, spool, txt, hid, dim, wait, queued) => {
+  el.className = 'lbl' + (dim ? ' d' + dim : '') + (wait ? ' w' : '') + (hid ? ' h' : '') + (queued ? ' q' : '');
+  el.innerHTML = (hid || !txt ? '' : `<i>${symSvg(lv.shape.syms[spool.c])}</i>`) + `<b>${txt}</b>` + (queued ? '<em>next</em>' : '');
 };
 
 // ---------------------------------------------------------------- HUD
@@ -104,9 +104,10 @@ function closeOv() { $('ov').classList.remove('on'); paused = false; }
 function openHow(first) {
   panel(first ? 'How to play' : 'How to play', `<ol class="how">
     <li><b>Tap a spool</b> at the front of a row to send it up to a slot.</li>
-    <li>The shape unravels <b>from the bottom row</b>. Each spool pulls yarn of its colour from that row.</li>
-    <li>When its number reaches 0 the spool leaves and frees its slot.</li>
-    <li>If every slot is waiting for a colour that isn't at the bottom yet, you're stuck. Plan ahead, or use <b>+1 Slot</b> or <b>Send back</b>.</li>
+    <li>The shape unravels <b>from the outside in</b>, one layer at a time. Each spool pulls its colour from the outer layer.</li>
+    <li>Colours inside are a <b>surprise</b>: you only see them when the layer above is gone.</li>
+    <li>Two spools of the same colour <b>take turns</b>: the second waits until the first is full.</li>
+    <li>When its number reaches 0 the spool leaves and frees its slot. If every slot is waiting, you're stuck: use <b>+1 Slot</b> or <b>Send back</b>.</li>
     <li>Drag the shape to turn it. Each colour has a symbol to help tell them apart.</li></ol>`, [[first ? "Let's go" : 'OK', 'g', closeOv]]);
 }
 function toggles(card) {
@@ -129,7 +130,7 @@ function openFail() {
   if (extra < MAX_EXTRA) btns.push([slotLbl, 'o', () => { closeOv(); useSlot(); }]);
   btns.push([backLbl, freeBack ? 'g' : '', () => { closeOv(); startBack(true); }]);
   btns.push(['Restart', 'x', () => startLevel(lv.n)]);
-  panel('No room!', '<p>Every slot is waiting for a colour that isn\'t in the bottom row yet.</p>' + (freeBack ? '<p class="sub">Easy mode: sending a spool back is free when you\'re stuck.</p>' : ''), btns);
+  panel('No room!', '<p>Every slot is waiting for a colour that isn\'t on the outside yet.</p>' + (freeBack ? '<p class="sub">Easy mode: sending a spool back is free when you\'re stuck.</p>' : ''), btns);
 }
 function openWin() {
   sfx.win(); confetti();
@@ -208,6 +209,7 @@ function handleEvents() {
     else if (e.t === 'stuck') { if (!backMode) setTimeout(() => { if (mode === 'play' && g.stuck) openFail(); }, 350); }
     else if (e.t === 'won') wonAt = performance.now();
   }
+  if (!meta.seenQueue && g.slots.some(s => s.queued)) { meta.seenQueue = true; saveMeta(); toast('Same colours take turns: this spool waits until the other one is full', 3500); }
   g.ev.length = 0;
 }
 // tutorial hand on level 1: points at a spool that can pull right now

@@ -135,8 +135,8 @@ export function createView(canvas, labelsEl) {
     loops.push({ m, t: 0, p, n: n.clone() });
   }
   const vlocal = (v, out) => { const b = g.board; return out.set(b.X[v] - off[0], b.Y[v] - off[1], b.Z[v] - off[2]); };
-  // which way is "out of the fabric" for a stitch on the bottom rows: sideways away from the axis, and down
-  function outward(v, out) { vlocal(v, out); const h = Math.hypot(out.x, out.z); if (h < 0.3) return out.set(0, -1, 0); return out.set(out.x / h * 0.75, -0.66, out.z / h * 0.75).normalize(); }
+  // which way is "out of the fabric" for a stitch: away from the centre of the shape
+  function outward(v, out) { vlocal(v, out); const l = out.length(); return l < 0.3 ? out.set(0, -1, 0) : out.multiplyScalar(1 / l); }
   let heads = [];
   V.setLevel = (level, game) => {
     lv = level; g = game; heads = [];
@@ -281,7 +281,7 @@ export function createView(canvas, labelsEl) {
         if (sl.ph === PH.OUT) { u.pop = (u.pop || 0) + dt; ty -= u.pop * u.pop * 900; tl *= 1 + u.pop * 0.8; }
         lbl = sl.ph === PH.OUT ? '' : String(spool.left);
         if (sl.ph === PH.PULL && sl.idle < 2) u.spin.rotation.x -= dt * 16;
-        u.wait = sl.ph === PH.PULL && sl.idle > 6;
+        u.wait = sl.ph === PH.PULL && sl.idle > 6; u.q = sl.ph === PH.PULL && sl.queued;
         const h = heads[k];
         // a waiting spool's yarn stays tied into the fabric: it runs to the nearest stitch of its colour still there
         if (h && h.has && sl.ph === PH.PULL && sl.idle > 2 && (h.rest < 0 || !b.alive[h.rest])) {
@@ -294,7 +294,7 @@ export function createView(canvas, labelsEl) {
         const col = g.cols[spool.col], d = col.indexOf(id);
         if (d < 0 || d > 2 || spool.left <= 0) vis = false;
         else { const cc = T.cols[spool.col]; tl = T.L * Math.pow(0.88, d); tx = cc.cx; ty = T.y + T.L * 0.42 + d * T.rowH; dim = d; lbl = spool.hidden ? '?' : String(spool.left); }
-        u.wait = false;
+        u.wait = false; u.q = false;
       }
       if (!vis || (sl && sl.ph === PH.OUT && u.pop > 0.42)) { o.visible = false; labels[id].style.display = 'none'; continue; }
       if (!u.init) { o.position.set(tx, -ty, 0); u.len = tl; u.init = true; }
@@ -309,8 +309,8 @@ export function createView(canvas, labelsEl) {
       const hid = spool.hidden && !sl, mats = hid ? u.hidMat : spoolMats(u.hex);
       if (u.wound.material !== mats.wound) { u.wound.material = mats.wound; u.flanges.forEach(fl => { fl.material = mats.flange; }); }
       const el = labels[id]; el.style.display = 'block';
-      const txt = lbl + '|' + (hid ? 'h' : '') + (dim ? 'd' + dim : '') + (u.wait ? 'w' : '') + (sl ? 's' : '');
-      if (el._t !== txt) { el._t = txt; V.paintLabel(el, spool, lbl, hid, dim, u.wait); }
+      const txt = lbl + '|' + (hid ? 'h' : '') + (dim ? 'd' + dim : '') + (u.wait ? 'w' : '') + (u.q ? 'q' : '') + (sl ? 's' : '');
+      if (el._t !== txt) { el._t = txt; V.paintLabel(el, spool, lbl, hid, dim, u.wait, u.q); }
       el.style.transform = `translate(${o.position.x.toFixed(1)}px,${(-o.position.y).toFixed(1)}px) translate(-50%,-50%)`;
       el.style.fontSize = Math.round(s * 0.36) + 'px';
     }

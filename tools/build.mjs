@@ -4,7 +4,7 @@ import fs from 'fs';
 import crypto from 'crypto';
 fs.rmSync('dist', { recursive: true, force: true }); fs.mkdirSync('dist/assets/fonts', { recursive: true });
 await esbuild.build({ entryPoints: ['src/main.js'], bundle: true, minify: true, format: 'iife', target: ['es2020', 'safari15'], outfile: 'dist/app.js', legalComments: 'none' });
-const hash = crypto.createHash('md5').update(fs.readFileSync('dist/app.js')).digest('hex').slice(0, 8);
+const hash = crypto.createHash('md5').update(fs.readFileSync('dist/app.js')).update(fs.readFileSync('index.html')).digest('hex').slice(0, 8); // page changes count too, so CSS-only releases still update phones
 fs.writeFileSync('dist/index.html', fs.readFileSync('index.html', 'utf8').replace('src="app.js"', `src="app.js?v=${hash}"`));
 for (const f of ['icon-180.png', 'icon-512.png']) fs.copyFileSync('assets/' + f, 'dist/' + f);
 const fonts = fs.readdirSync('assets/fonts'); for (const f of fonts) fs.copyFileSync('assets/fonts/' + f, 'dist/assets/fonts/' + f);
